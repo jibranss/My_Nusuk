@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Nusuk Portal - Digital Permit & Auth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-16">
+  <div id="app-notice" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[calc(100%-2rem)] px-4 py-3 rounded-xl border text-xs shadow-xl" role="status" aria-live="polite"></div>
+
+  <!-- Header / Navbar -->
+  <header id="app-header" class="hidden border-b border-amber-500/20 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 bg-emerald-600 rounded-xl flex items-center justify-center font-bold text-amber-300 shadow-lg shadow-emerald-900/40 border border-amber-400/30">
+          <i class="fa-solid fa-kaaba text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white tracking-wide">NUSUK PORTAL</h1>
+          <p class="text-[10px] text-amber-400/80 uppercase tracking-widest font-medium">Digital Ziyarah & Authentication</p>
+        </div>
+      </div>
+      <div id="auth-header-action">
+        <!-- Button Login / Logout disisipkan via JS -->
+      </div>
+    </div>
+  </header>
+
+  <main id="app-dashboard" class="hidden max-w-md mx-auto px-4 py-5 space-y-6">
+
+    <nav class="grid grid-cols-2 gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl" aria-label="Mode tampilan">
+      <button id="mode-visitor" type="button" class="py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white">Jamaah</button>
+      <button id="mode-staff" type="button" class="py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Petugas</button>
+    </nav>
+
+    <!-- Card Profil Jamaah (Jika Sudah Login) -->
+    <section id="user-profile-card" class="hidden bg-gradient-to-r from-slate-900 via-emerald-950/50 to-slate-900 border border-emerald-500/30 rounded-2xl p-4 shadow-xl relative overflow-hidden">
+      <div class="flex items-center gap-4">
+        <div class="h-12 w-12 rounded-full bg-emerald-600/30 border border-emerald-400 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          <i class="fa-solid fa-user-check"></i>
+        </div>
+        <div class="space-y-0.5">
+          <h3 id="profile-name" class="text-sm font-bold text-white">---</h3>
+          <p id="profile-email" class="text-xs text-slate-400">---</p>
+          <div class="flex gap-2 pt-1 text-[10px] font-mono">
+            <span class="bg-amber-400/10 text-amber-400 px-2 py-0.5 rounded border border-amber-400/20" id="profile-passport">Passport: ---</span>
+            <span class="bg-emerald-400/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-400/20" id="profile-id">ID: ---</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="staff-panel" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <p class="text-[10px] uppercase text-amber-400">Mode Penggunaan</p>
+          <h2 class="text-sm font-bold text-white">Portal Petugas</h2>
+        </div>
+        <button id="staff-logout" type="button" class="text-[10px] text-rose-300 border border-rose-500/30 rounded-lg px-2.5 py-1.5 hover:text-rose-200"><i class="fa-solid fa-right-from-bracket mr-1"></i>Keluar petugas</button>
+      </div>
+      <div class="space-y-2">
+        <label for="staff-qr-token" class="block text-[11px] text-slate-400">TEMPEL ATAU MASUKKAN KODE QR</label>
+        <div class="grid grid-cols-[1fr_auto] gap-2">
+          <input id="staff-qr-token" type="text" placeholder="NUSUK-VERIFY-..." class="min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+          <button id="verify-qr" type="button" class="bg-amber-600 hover:bg-amber-500 text-white px-3 rounded-xl text-xs font-semibold"><i class="fa-solid fa-qrcode mr-1"></i>Periksa</button>
+        </div>
+      </div>
+      <div id="staff-verification-result" class="hidden rounded-xl border p-4 text-xs"></div>
+      <div>
+        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Pengajuan dan izin</h3>
+        <div id="staff-permits-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <div id="visitor-panel">
+    <!-- Widget Jadwal Sholat -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-mosque text-emerald-400 text-sm"></i>
+          <h2 class="text-xs font-bold text-white uppercase tracking-wider">Jadwal Sholat Makkah</h2>
+        </div>
+        <span class="text-[10px] font-mono text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">Real-Time</span>
+      </div>
+      <div class="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><p class="text-slate-400 text-[9px]">SUBUH</p><p id="time-subuh" class="font-mono font-bold text-emerald-400">--:--</p></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><p class="text-slate-400 text-[9px]">DZUHUR</p><p id="time-dzuhur" class="font-mono font-bold text-emerald-400">--:--</p></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><p class="text-slate-400 text-[9px]">ASHAR</p><p id="time-ashar" class="font-mono font-bold text-emerald-400">--:--</p></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><p class="text-slate-400 text-[9px]">MAGHRIB</p><p id="time-maghrib" class="font-mono font-bold text-emerald-400">--:--</p></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><p class="text-slate-400 text-[9px]">ISYA</p><p id="time-isya" class="font-mono font-bold text-emerald-400">--:--</p></div>
+      </div>
+    </section>
+
+    <!-- Form Pengajuan Izin Ziarah -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-2xl">
+      <h2 class="text-sm font-semibold text-amber-400 mb-4 flex items-center gap-2">
+        <i class="fa-solid fa-calendar-plus"></i> Terbitkan Izin Ziarah Baru
+      </h2>
+      <form id="permit-form" class="space-y-3">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">LAYANAN ZIARAH</label>
+          <select id="permit-title" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+            <option value="Izin Masuk Raudhah (Pria)">Izin Masuk Raudhah (Pria)</option>
+            <option value="Izin Masuk Raudhah (Wanita)">Izin Masuk Raudhah (Wanita)</option>
+            <option value="Izin Thawaf Umrah">Izin Thawaf Umrah</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">TANGGAL</label>
+            <input type="date" id="permit-date" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">SLOT WAKTU</label>
+            <select id="permit-slot" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+              <option value="08:00 - 08:30 WIB">08:00 - 08:30 WIB</option>
+              <option value="14:00 - 14:30 WIB">14:00 - 14:30 WIB</option>
+              <option value="20:00 - 20:30 WIB">20:00 - 20:30 WIB</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full mt-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium py-2.5 rounded-xl text-xs transition shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-passport"></i> Terbitkan Izin Digital
+        </button>
+      </form>
+    </section>
+
+    <!-- Kartu Izin Digital -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Izin Saya</h2>
+        <button id="refresh-permits" type="button" class="text-xs text-emerald-400 hover:text-emerald-300" title="Muat ulang izin" aria-label="Muat ulang izin"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <div class="border-l-2 border-slate-500 pl-2 py-1 text-left"><p class="text-[9px] text-slate-400">MENUNGGU</p><p id="count-pending" class="text-sm font-bold text-slate-300">0</p></div>
+        <div class="border-l-2 border-emerald-500 pl-2 py-1 text-left"><p class="text-[9px] text-slate-400">AKTIF</p><p id="count-active" class="text-sm font-bold text-emerald-400">0</p></div>
+        <div class="border-l-2 border-amber-500 pl-2 py-1 text-left"><p class="text-[10px] text-slate-400">DIGUNAKAN</p><p id="count-used" class="text-sm font-bold text-amber-400">0</p></div>
+        <div class="border-l-2 border-slate-600 pl-2 py-1 text-left"><p class="text-[10px] text-slate-400">DIBATALKAN</p><p id="count-canceled" class="text-sm font-bold text-slate-300">0</p></div>
+      </div>
+      <div class="grid grid-cols-[1fr_auto] gap-2">
+        <input id="permit-search" type="search" placeholder="Cari izin atau ID" aria-label="Cari izin atau ID" class="min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+        <select id="permit-filter" aria-label="Filter status izin" class="bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+          <option value="ALL">Semua status</option>
+          <option value="PENDING">Menunggu</option>
+          <option value="ACTIVE">Aktif</option>
+          <option value="USED">Digunakan</option>
+          <option value="CANCELED">Dibatalkan</option>
+        </select>
+      </div>
+      <div id="permits-container" class="space-y-4"></div>
+    </section>
+    </div>
+  </main>
+
+  <div id="permit-pass-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-labelledby="pass-title">
+    <section class="w-full max-w-sm max-h-[calc(100vh-2rem)] bg-white text-slate-900 rounded-2xl overflow-y-auto shadow-2xl">
+      <header class="bg-emerald-800 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-emerald-100">Nusuk Portal</p>
+          <h2 id="pass-title" class="text-lg font-bold">Izin Digital</h2>
+        </div>
+        <button id="close-pass-modal" type="button" class="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-white/10" aria-label="Tutup tampilan izin"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <p id="pass-permit-id" class="font-mono text-xs text-slate-500"></p>
+          <span id="pass-status" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">AKTIF • DEMO</span>
+        </div>
+        <div class="flex justify-center py-2">
+          <div id="permit-pass-qr" class="min-h-[240px] min-w-[240px] flex items-center justify-center bg-white"></div>
+        </div>
+        <p class="text-center text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Tunjukkan QR ini kepada petugas</p>
+        <dl class="border-t border-slate-200 pt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
+          <dt class="text-slate-500">Pemegang</dt><dd id="pass-holder" class="text-right font-medium"></dd>
+          <dt class="text-slate-500">Layanan</dt><dd id="pass-service" class="text-right font-medium"></dd>
+          <dt class="text-slate-500">Tanggal</dt><dd id="pass-date" class="text-right font-medium"></dd>
+          <dt class="text-slate-500">Waktu</dt><dd id="pass-time" class="text-right font-medium"></dd>
+        </dl>
+        <p class="text-[10px] leading-relaxed text-slate-500 bg-slate-100 rounded-lg p-3">Simulasi tampilan. QR ini belum terhubung ke pemindai atau sistem resmi Nusuk.</p>
+        <button id="finish-pass" type="button" class="sticky bottom-0 w-full bg-emerald-800 hover:bg-emerald-700 text-white rounded-xl py-3 text-sm font-semibold transition"><i class="fa-solid fa-circle-check mr-2"></i>Selesai</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+      <h2 id="confirm-title" class="text-base font-bold text-white">Konfirmasi tindakan</h2>
+      <p id="confirm-message" class="mt-2 text-sm text-slate-300">Apakah Anda yakin?</p>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button id="confirm-cancel" type="button" class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800">Kembali</button>
+        <button id="confirm-accept" type="button" class="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-500">Batalkan izin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Auth (Login & Register) -->
+  <div id="auth-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl relative space-y-4">
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      
+      <!-- Auth Feedback -->
+      <div id="auth-feedback" class="hidden rounded-xl border px-3 py-2.5 text-xs" role="alert" aria-live="assertive"></div>
+
+      <!-- Role Switcher -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-950 border border-slate-800 p-1 rounded-xl">
+        <button id="auth-role-jamaah" type="button" onclick="switchAuthRole('jamaah')" class="py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white">Jamaah</button>
+        <button id="auth-role-petugas" type="button" onclick="switchAuthRole('petugas')" class="py-2 rounded-lg text-xs font-semibold text-slate-400">Petugas</button>
+      </div>
+
+      <!-- Jamaah Tab Switcher -->
+      <div id="jamaah-auth-tabs" class="flex border-b border-slate-800 text-xs font-semibold">
+        <button id="tab-login-btn" onclick="switchAuthTab('login')" class="flex-1 pb-2 border-b-2 border-emerald-500 text-emerald-400">Login</button>
+        <button id="tab-register-btn" onclick="switchAuthTab('register')" class="flex-1 pb-2 border-b-2 border-transparent text-slate-400">Register</button>
+      </div>
+
+      <!-- Form Login -->
+      <form id="login-form" class="space-y-3" autocomplete="off">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">EMAIL</label>
+          <input type="email" id="login-email" required autocomplete="off" placeholder="Masukkan email Anda" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">PASSWORD</label>
+          <input type="password" id="login-password" required autocomplete="new-password" placeholder="Masukkan password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded-xl text-xs transition">Masuk Akun</button>
+      </form>
+
+      <!-- Form Register -->
+      <form id="register-form" class="hidden space-y-3" autocomplete="off">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">NAMA LENGKAP</label>
+          <input type="text" id="reg-name" required autocomplete="off" placeholder="Masukkan nama lengkap" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">EMAIL</label>
+          <input type="email" id="reg-email" required autocomplete="off" placeholder="Masukkan email Anda" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">PASSWORD</label>
+          <input type="password" id="reg-password" required minlength="6" autocomplete="new-password" placeholder="Buat password minimal 6 karakter" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">NOMOR PASPOR / NIK</label>
+          <input type="text" id="reg-passport" required autocomplete="off" placeholder="Masukkan nomor paspor atau NIK" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-medium py-2 rounded-xl text-xs transition">Daftar Akun Baru</button>
+      </form>
+
+      <!-- Form Login Petugas -->
+      <form id="auth-staff-login-form" class="hidden space-y-3">
+        <div>
+          <p class="text-[10px] uppercase text-amber-400">Akses Terbatas</p>
+          <h2 class="text-sm font-bold text-white">Login Petugas Resmi</h2>
+        </div>
+        <div>
+          <label for="auth-staff-username" class="block text-[11px] text-slate-400 mb-1">USERNAME PETUGAS</label>
+          <input type="text" id="auth-staff-username" required autocomplete="off" placeholder="Masukkan username petugas" aria-describedby="staff-account-info" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label for="auth-staff-password" class="block text-[11px] text-slate-400 mb-1">PASSWORD</label>
+          <input type="password" id="auth-staff-password" required autocomplete="new-password" placeholder="Masukkan password petugas" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none">
+        </div>
+        <p id="staff-account-info" class="text-[10px] text-slate-500">Akses khusus satu akun petugas resmi Nusuk.</p>
+        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2.5 rounded-xl text-xs">Masuk sebagai Petugas</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let staffSession = null;
+    let allPermits = [];
+    let noticeTimeout;
+    let pendingConfirmation = null;
+    try {
+      currentUser = JSON.parse(localStorage.getItem('nusuk_user')) || null;
+    } catch {
+      localStorage.removeItem('nusuk_user');
+    }
+    if (currentUser && !currentUser.token) {
+      currentUser = null;
+      localStorage.removeItem('nusuk_user');
+    }
+    try {
+      staffSession = JSON.parse(localStorage.getItem('nusuk_staff_session')) || null;
+    } catch {
+      localStorage.removeItem('nusuk_staff_session');
+    }
+
+    function showAuthFeedback(message, isError = true) {
+      const feedback = document.getElementById('auth-feedback');
+      feedback.textContent = message;
+      feedback.className = `rounded-xl border px-3 py-2.5 text-xs ${isError ? 'border-rose-500/40 bg-rose-950/70 text-rose-200' : 'border-emerald-500/40 bg-emerald-950/70 text-emerald-200'}`;
+    }
+
+    function clearAuthFeedback() {
+      const feedback = document.getElementById('auth-feedback');
+      feedback.textContent = '';
+      feedback.className = 'hidden rounded-xl border px-3 py-2.5 text-xs';
+    }
+
+    function showNotice(message, isError = false) {
+      const notice = document.getElementById('app-notice');
+      notice.textContent = message;
+      notice.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[calc(100%-2rem)] px-4 py-3 rounded-xl border text-xs shadow-xl ${isError ? 'bg-rose-950 border-rose-500/40 text-rose-200' : 'bg-emerald-950 border-emerald-500/40 text-emerald-200'}`;
+      notice.classList.remove('hidden');
+      clearTimeout(noticeTimeout);
+      noticeTimeout = setTimeout(() => notice.classList.add('hidden'), 5000);
+    }
+
+    async function requestJSON(url, options = {}) {
+      const targetUrl = url.startsWith('/') ? `http://localhost:3000${url}` : url;
+      const headers = { ...options.headers };
+      if (url.startsWith('/api/v1/permits') && currentUser?.token) {
+        headers.Authorization = `Bearer ${currentUser.token}`;
+      }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      let response;
+      try {
+        response = await fetch(targetUrl, { ...options, headers, signal: controller.signal, cache: 'no-store' });
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          throw new Error('Server terlalu lama merespons. Coba lagi.');
+        }
+        throw new Error('Tidak dapat terhubung ke server. Pastikan halaman dan server masih berjalan.');
+      } finally {
+        clearTimeout(timeout);
+      }
+      const responseText = await response.text();
+      let result;
+      if (!responseText) {
+        throw new Error(`Server tidak mengembalikan respons (HTTP ${response.status}). Silakan coba lagi.`);
+      }
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(`Respons server tidak valid (HTTP ${response.status}). Silakan muat ulang halaman.`);
+      }
+      if (response.status === 405) {
+        const error = new Error('Sesi halaman sudah usang. Tutup dan buka kembali http://localhost:3000 dengan Ctrl+F5.');
+        error.status = response.status;
+        throw error;
+      }
+      if (!response.ok || result.success === false) {
+        const error = new Error(result.message || 'Permintaan gagal. Coba lagi.');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    }
+
+    function openConfirm(message, acceptLabel, onAccept) {
+      pendingConfirmation = onAccept;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-accept').textContent = acceptLabel;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      pendingConfirmation = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+    document.getElementById('confirm-accept').addEventListener('click', async () => {
+      const action = pendingConfirmation;
+      closeConfirm();
+      if (action) await action();
+    });
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
+
+    function updateUI() {
+      const authHeaderAction = document.getElementById('auth-header-action');
+      const profileCard = document.getElementById('user-profile-card');
+      const header = document.getElementById('app-header');
+      const dashboard = document.getElementById('app-dashboard');
+      const authenticated = Boolean(currentUser || staffSession);
+
+      header.classList.toggle('hidden', !authenticated);
+      dashboard.classList.toggle('hidden', !authenticated);
+
+      if (!authenticated) {
+        document.getElementById('auth-modal').classList.remove('hidden');
+      } else {
+        document.getElementById('auth-modal').classList.add('hidden');
+      }
+
+      if (staffSession) {
+        authHeaderAction.innerHTML = `
+          <button onclick="staffLogout()" class="text-xs bg-rose-500/10 text-rose-400 border border-rose-500/30 px-3 py-1 rounded-full font-medium hover:bg-rose-500/20 transition">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout Petugas
+          </button>
+        `;
+        profileCard.classList.remove('hidden');
+        document.getElementById('profile-name').textContent = staffSession.name;
+        document.getElementById('profile-email').textContent = 'Portal Petugas Nusuk';
+        document.getElementById('profile-passport').textContent = `Akun: ${staffSession.username}`;
+        document.getElementById('profile-id').textContent = `ID: ${staffSession.id}`;
+      } else if (currentUser) {
+        authHeaderAction.innerHTML = `
+          <button onclick="logout()" class="text-xs bg-rose-500/10 text-rose-400 border border-rose-500/30 px-3 py-1 rounded-full font-medium hover:bg-rose-500/20 transition">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+          </button>
+        `;
+        profileCard.classList.remove('hidden');
+        document.getElementById('profile-name').textContent = currentUser.fullName;
+        document.getElementById('profile-email').textContent = currentUser.email;
+        document.getElementById('profile-passport').textContent = `Passport: ${currentUser.passportNumber}`;
+        document.getElementById('profile-id').textContent = `ID: ${currentUser.id}`;
+      } else {
+        authHeaderAction.innerHTML = `
+          <button onclick="openAuthModal()" class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-medium hover:bg-emerald-500/20 transition">
+            <i class="fa-solid fa-user-lock mr-1"></i> Login / Register
+          </button>
+        `;
+        profileCard.classList.add('hidden');
+      }
+      loadPermits();
+    }
+
+    // Modal Handlers
+    function openAuthModal() { document.getElementById('auth-modal').classList.remove('hidden'); }
+    function closeAuthModal() {
+      if (currentUser || staffSession) {
+        document.getElementById('auth-modal').classList.add('hidden');
+      } else {
+        showNotice('Silakan login atau daftar untuk membuka dashboard.', true);
+      }
+    }
+    function resetAuthForms() {
+      document.getElementById('login-form').reset();
+      document.getElementById('register-form').reset();
+      document.getElementById('auth-staff-login-form').reset();
+    }
+
+    function switchAuthRole(role) {
+      clearAuthFeedback();
+      const jamaahTabs = document.getElementById('jamaah-auth-tabs');
+      const loginForm = document.getElementById('login-form');
+      const registerForm = document.getElementById('register-form');
+      const staffForm = document.getElementById('auth-staff-login-form');
+      const jamaahButton = document.getElementById('auth-role-jamaah');
+      const staffButton = document.getElementById('auth-role-petugas');
+
+      if (role === 'petugas') {
+        jamaahTabs.classList.add('hidden');
+        loginForm.classList.add('hidden');
+        registerForm.classList.add('hidden');
+        staffForm.classList.remove('hidden');
+        jamaahButton.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400';
+        staffButton.className = 'py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white';
+      } else {
+        jamaahTabs.classList.remove('hidden');
+        staffForm.classList.add('hidden');
+        switchAuthTab('login');
+        jamaahButton.className = 'py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white';
+        staffButton.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400';
+      }
+    }
+
+    function switchAuthTab(tab) {
+      clearAuthFeedback();
+      if (tab === 'login') {
+        document.getElementById('login-form').classList.remove('hidden');
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('tab-login-btn').className = 'flex-1 pb-2 border-b-2 border-emerald-500 text-emerald-400';
+        document.getElementById('tab-register-btn').className = 'flex-1 pb-2 border-b-2 border-transparent text-slate-400';
+      } else {
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('register-form').classList.remove('hidden');
+        document.getElementById('tab-register-btn').className = 'flex-1 pb-2 border-b-2 border-emerald-500 text-emerald-400';
+        document.getElementById('tab-login-btn').className = 'flex-1 pb-2 border-b-2 border-transparent text-slate-400';
+      }
+    }
+
+    // Auth Actions
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      const originalText = submitButton.textContent;
+      submitButton.textContent = 'Memeriksa akun...';
+      clearAuthFeedback();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      if (!email || !password) {
+        showAuthFeedback('Masukkan email dan password untuk melanjutkan.');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+      }
+      try {
+        const result = await requestJSON('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('login-email').value.trim().toLowerCase(),
+            password: document.getElementById('login-password').value
+          })
+        });
+        if (!result.token) {
+          throw new Error('Login berhasil tanpa sesi aktif. Silakan coba lagi.');
+        }
+        const metadata = result.user.user_metadata || {};
+        currentUser = {
+          id: result.user.id,
+          fullName: metadata.fullName || result.user.email,
+          email: result.user.email,
+          passportNumber: metadata.passportNumber || 'Belum diisi',
+          token: result.token
+        };
+        localStorage.setItem('nusuk_user', JSON.stringify(currentUser));
+        closeAuthModal();
+        updateUI();
+        showNotice('Berhasil masuk.');
+      } catch (error) {
+        showNotice(error.message, true);
+        showAuthFeedback(error.message, true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+      }
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      const originalText = submitButton.textContent;
+      submitButton.textContent = 'Mendaftarkan akun...';
+      clearAuthFeedback();
+      const fullName = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const passportNumber = document.getElementById('reg-passport').value.trim();
+      if (fullName.length < 3 || !email || password.length < 6 || passportNumber.length < 3) {
+        showAuthFeedback('Lengkapi nama, email, password (minimal 6 karakter), dan nomor paspor/NIK.');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+      }
+      try {
+        const result = await requestJSON('/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: document.getElementById('reg-name').value.trim(),
+            email: document.getElementById('reg-email').value.trim().toLowerCase(),
+            password: document.getElementById('reg-password').value,
+            passportNumber: document.getElementById('reg-passport').value.trim()
+          })
+        });
+        if (result.token) {
+          const metadata = result.user.user_metadata || {};
+          currentUser = {
+            id: result.user.id,
+            fullName: metadata.fullName || result.user.email,
+            email: result.user.email,
+            passportNumber: metadata.passportNumber || 'Belum diisi',
+            token: result.token
+          };
+          localStorage.setItem('nusuk_user', JSON.stringify(currentUser));
+          closeAuthModal();
+          updateUI();
+          showNotice('Pendaftaran berhasil. Anda sudah masuk.');
+          showAuthFeedback('Pendaftaran berhasil. Anda sudah masuk.', false);
+        } else {
+          showNotice('Pendaftaran berhasil. Periksa email untuk konfirmasi sebelum login.');
+          switchAuthTab('login');
+        }
+      } catch (error) {
+        showNotice(error.message, true);
+        showAuthFeedback(error.message, true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+      }
+    });
+
+    async function logout() {
+      localStorage.removeItem('nusuk_user');
+      currentUser = null;
+      resetAuthForms();
+      switchAuthTab('login');
+      updateUI();
+      showNotice('Anda telah keluar.');
+    }
+
+    // Fetch Permits
+    async function loadPermits() {
+      if (!currentUser) {
+        allPermits = [];
+        renderPermits();
+        return;
+      }
+      try {
+        const result = await requestJSON('/api/v1/permits');
+        allPermits = result.data;
+        renderPermits();
+      } catch (error) {
+        if (error.status === 401) {
+          localStorage.removeItem('nusuk_user');
+          currentUser = null;
+          updateUI();
+          showNotice('Sesi berakhir. Silakan masuk kembali.', true);
+          return;
+        }
+        showNotice(error.message, true);
+        document.getElementById('permits-container').innerHTML = '<p class="text-xs text-rose-300 text-center py-6">Izin gagal dimuat. Tekan muat ulang untuk mencoba lagi.</p>';
+      }
+    }
+
+    function renderPermits() {
+      const container = document.getElementById('permits-container');
+      container.innerHTML = '';
+      document.getElementById('count-pending').textContent = allPermits.filter((permit) => permit.status === 'PENDING').length;
+      document.getElementById('count-active').textContent = allPermits.filter((permit) => permit.status === 'ACTIVE').length;
+      document.getElementById('count-used').textContent = allPermits.filter((permit) => permit.status === 'USED').length;
+      document.getElementById('count-canceled').textContent = allPermits.filter((permit) => permit.status === 'CANCELED').length;
+
+      const query = document.getElementById('permit-search').value.trim().toLowerCase();
+      const status = document.getElementById('permit-filter').value;
+      const permits = allPermits.filter((permit) => {
+        const matchesQuery = `${permit.id} ${permit.title} ${permit.scheduleDate}`.toLowerCase().includes(query);
+        return matchesQuery && (status === 'ALL' || permit.status === status);
+      });
+      if (permits.length === 0) {
+        const message = !currentUser
+          ? 'Masuk untuk melihat dan mengelola izin Anda.'
+          : allPermits.length === 0 ? 'Belum ada izin. Ajukan izin pertama Anda di atas.' : 'Tidak ada izin yang cocok dengan pencarian.';
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">${message}</p>`;
+        return;
+      }
+      permits.forEach((p) => {
+        const qrId = `qr-${escapeHTML(p.id)}`;
+        const card = document.createElement('div');
+        card.className = "bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5 shadow-xl";
+        card.innerHTML = `
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <span class="text-[10px] font-mono text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-md">${escapeHTML(p.id)}</span>
+            <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${p.status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : p.status === 'USED' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : p.status === 'PENDING' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'bg-slate-700 text-slate-400'}">${escapeHTML(p.status)}</span>
+          </div>
+          <div class="py-4 flex items-center justify-between gap-4">
+            <div class="space-y-1">
+              <h3 class="text-sm font-bold text-white">${escapeHTML(p.title)}</h3>
+              <p class="text-xs text-slate-300"><i class="fa-regular fa-calendar text-emerald-400 mr-1"></i> ${escapeHTML(p.scheduleDate)}</p>
+              <p class="text-xs text-slate-300"><i class="fa-regular fa-clock text-amber-400 mr-1"></i> ${escapeHTML(p.timeSlot)}</p>
+            </div>
+            ${p.status === 'ACTIVE' ? `<div class="bg-white p-2 rounded-xl shadow-inner flex-shrink-0"><div id="${qrId}"></div></div>` : ''}
+          </div>
+          ${p.status === 'ACTIVE' ? `<button type="button" data-show-pass="${escapeHTML(p.id)}" class="mr-2 text-xs text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 rounded-lg px-3 py-1.5"><i class="fa-solid fa-qrcode mr-1"></i>Tampilkan QR</button>` : ''}
+          ${p.status === 'ACTIVE' || p.status === 'PENDING' ? `<button type="button" data-cancel-id="${escapeHTML(p.id)}" class="text-xs text-rose-300 hover:text-rose-200 border border-rose-500/30 rounded-lg px-3 py-1.5"><i class="fa-solid fa-ban mr-1"></i>Batalkan izin</button>` : ''}
+        `;
+        container.appendChild(card);
+        const qrElement = document.getElementById(qrId);
+        if (qrElement && window.QRCode) {
+          new QRCode(qrElement, { text: p.qrToken, width: 70, height: 70, colorDark: "#064e3b", colorLight: "#ffffff" });
+        } else if (qrElement) {
+          qrElement.textContent = 'QR tidak tersedia';
+        }
+      });
+    }
+
+    function openPermitPass(permit) {
+      document.getElementById('pass-permit-id').textContent = permit.id;
+      document.getElementById('pass-holder').textContent = currentUser.fullName;
+      document.getElementById('pass-service').textContent = permit.title;
+      document.getElementById('pass-date').textContent = permit.scheduleDate;
+      document.getElementById('pass-time').textContent = permit.timeSlot;
+      const qr = document.getElementById('permit-pass-qr');
+      qr.innerHTML = '';
+      if (window.QRCode) {
+        new QRCode(qr, { text: permit.qrToken, width: 240, height: 240, colorDark: '#064e3b', colorLight: '#ffffff' });
+      } else {
+        qr.textContent = 'QR tidak tersedia';
+      }
+      document.getElementById('permit-pass-modal').classList.remove('hidden');
+    }
+
+    function closePermitPass() {
+      document.getElementById('permit-pass-modal').classList.add('hidden');
+    }
+
+    async function switchMode(mode) {
+      const visitor = document.getElementById('visitor-panel');
+      const staff = document.getElementById('staff-panel');
+      const visitorButton = document.getElementById('mode-visitor');
+      const staffButton = document.getElementById('mode-staff');
+      if (mode === 'staff') {
+        if (!staffSession) {
+          switchAuthRole('petugas');
+          openAuthModal();
+          return;
+        }
+        visitor.classList.add('hidden');
+        staff.classList.remove('hidden');
+        staffButton.className = 'py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white';
+        visitorButton.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
+        await loadStaffPermits();
+      } else {
+        staff.classList.add('hidden');
+        visitor.classList.remove('hidden');
+        visitorButton.className = 'py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white';
+        staffButton.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
+      }
+    }
+
+    async function loadStaffPermits() {
+      try {
+        const result = await requestJSON('/api/v1/staff/permits', { headers: { 'x-staff-session': staffSession.session } });
+        const list = document.getElementById('staff-permits-list');
+        list.innerHTML = '';
+        if (result.data.length === 0) {
+          list.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">Belum ada pengajuan.</p>';
+          return;
+        }
+        result.data.forEach((permit) => {
+          const item = document.createElement('article');
+          item.className = 'border border-slate-700 rounded-xl p-3 space-y-2';
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div><p class="text-xs font-bold text-white">${escapeHTML(permit.holderName)}</p><p class="text-[10px] text-slate-400">${escapeHTML(permit.id)} • ${escapeHTML(permit.passportNumber)}</p></div>
+              <span class="text-[9px] font-bold px-2 py-1 rounded-full ${permit.status === 'PENDING' ? 'bg-sky-500/20 text-sky-300' : permit.status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${escapeHTML(permit.status)}</span>
+            </div>
+            <p class="text-[11px] text-slate-300">${escapeHTML(permit.title)} • ${escapeHTML(permit.scheduleDate)} • ${escapeHTML(permit.timeSlot)}</p>
+            ${permit.status === 'PENDING' ? `<button type="button" data-approve-id="${escapeHTML(permit.id)}" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg py-2 text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i>Setujui izin</button>` : ''}
+          `;
+          list.appendChild(item);
+        });
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    }
+
+    document.getElementById('mode-visitor').addEventListener('click', () => switchMode('visitor'));
+    document.getElementById('mode-staff').addEventListener('click', () => switchMode('staff'));
+    document.getElementById('auth-staff-login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      const originalText = submitButton.textContent;
+      submitButton.textContent = 'Memeriksa petugas...';
+      clearAuthFeedback();
+      const username = document.getElementById('auth-staff-username').value.trim();
+      const password = document.getElementById('auth-staff-password').value;
+      if (!username || !password) {
+        showAuthFeedback('Masukkan username dan password petugas.');
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        return;
+      }
+      try {
+        const result = await requestJSON('/api/v1/auth/staff/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('auth-staff-username').value,
+            password: document.getElementById('auth-staff-password').value
+          })
+        });
+        staffSession = result.data;
+        localStorage.setItem('nusuk_staff_session', JSON.stringify(staffSession));
+        closeAuthModal();
+        updateUI();
+        showNotice(`Login petugas berhasil: ${staffSession.name}`);
+        showAuthFeedback(`Login berhasil. Selamat datang, ${staffSession.name}.`, false);
+        await switchMode('staff');
+      } catch (error) {
+        showNotice(error.message, true);
+        showAuthFeedback(error.message, true);
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+      }
+    });
+
+    function staffLogout() {
+      staffSession = null;
+      localStorage.removeItem('nusuk_staff_session');
+      resetAuthForms();
+      switchMode('visitor');
+      switchAuthTab('login');
+      updateUI();
+      showNotice('Sesi petugas telah keluar.');
+    }
+
+    document.getElementById('staff-logout').addEventListener('click', staffLogout);
+
+    document.getElementById('staff-permits-list').addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-approve-id]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const result = await requestJSON(`/api/v1/permits/${encodeURIComponent(button.dataset.approveId)}/approve`, { method: 'POST', headers: { 'x-staff-session': staffSession.session } });
+        showNotice(result.message);
+        await loadStaffPermits();
+        await loadPermits();
+      } catch (error) {
+        showNotice(error.message, true);
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('verify-qr').addEventListener('click', async () => {
+      const token = document.getElementById('staff-qr-token').value.trim();
+      const resultBox = document.getElementById('staff-verification-result');
+      if (!token) {
+        resultBox.className = 'rounded-xl border p-4 text-xs border-rose-500/30 bg-rose-950/40 text-rose-200';
+        resultBox.textContent = 'Masukkan atau tempel kode QR terlebih dahulu.';
+        resultBox.classList.remove('hidden');
+        return;
+      }
+      try {
+        const result = await requestJSON('/api/v1/permits/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-staff-session': staffSession.session },
+          body: JSON.stringify({ qrToken: token })
+        });
+        resultBox.className = 'rounded-xl border p-4 text-xs border-emerald-500/30 bg-emerald-950/40 text-emerald-200';
+        resultBox.innerHTML = `<p class="font-bold"><i class="fa-solid fa-circle-check mr-1"></i>${escapeHTML(result.message)}</p><p class="mt-1">${escapeHTML(result.data.title)} • ${escapeHTML(result.data.scheduleDate)} • ${escapeHTML(result.data.timeSlot)}</p><button type="button" id="confirm-entry" data-permit-id="${escapeHTML(result.data.id)}" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg py-2 font-semibold">Catat penggunaan dan masuk</button>`;
+        resultBox.classList.remove('hidden');
+      } catch (error) {
+        resultBox.className = 'rounded-xl border p-4 text-xs border-rose-500/30 bg-rose-950/40 text-rose-200';
+        resultBox.innerHTML = `<p><i class="fa-solid fa-circle-xmark mr-1"></i>${escapeHTML(error.message)}</p>`;
+        resultBox.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('staff-verification-result').addEventListener('click', async (event) => {
+      const button = event.target.closest('#confirm-entry');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const result = await requestJSON(`/api/v1/permits/${encodeURIComponent(button.dataset.permitId)}/use`, { method: 'POST', headers: { 'x-staff-session': staffSession.session } });
+        showNotice(result.message);
+        document.getElementById('staff-verification-result').innerHTML = '<p class="font-bold"><i class="fa-solid fa-check-double mr-1"></i>Penggunaan berhasil dicatat.</p>';
+        await loadStaffPermits();
+        await loadPermits();
+      } catch (error) {
+        showNotice(error.message, true);
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('permit-search').addEventListener('input', renderPermits);
+    document.getElementById('permit-filter').addEventListener('change', renderPermits);
+    document.getElementById('refresh-permits').addEventListener('click', loadPermits);
+    document.getElementById('close-pass-modal').addEventListener('click', closePermitPass);
+    document.getElementById('finish-pass').addEventListener('click', closePermitPass);
+    document.getElementById('permit-pass-modal').addEventListener('click', (event) => {
+      if (event.target.id === 'permit-pass-modal') closePermitPass();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closePermitPass();
+    });
+    document.getElementById('permits-container').addEventListener('click', async (event) => {
+      const passButton = event.target.closest('[data-show-pass]');
+      if (passButton) {
+        const permit = allPermits.find((item) => item.id === passButton.dataset.showPass);
+        if (permit && permit.status === 'ACTIVE') openPermitPass(permit);
+        return;
+      }
+      const button = event.target.closest('[data-cancel-id]');
+      if (!button || !currentUser) return;
+      openConfirm('Izin yang dibatalkan tidak dapat diterbitkan ulang dengan status aktif.', 'Batalkan izin', async () => {
+        button.disabled = true;
+        try {
+          const result = await requestJSON(`/api/v1/permits/${encodeURIComponent(button.dataset.cancelId)}/cancel`, {
+            method: 'POST'
+          });
+          showNotice(result.message);
+          await loadPermits();
+        } catch (error) {
+          showNotice(error.message, true);
+          button.disabled = false;
+        }
+      });
+    });
+
+    // Submit Permit
+    document.getElementById('permit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) {
+        showNotice('Silakan masuk terlebih dahulu untuk mengajukan izin.', true);
+        openAuthModal();
+        return;
+      }
+      const payload = {
+        title: document.getElementById('permit-title').value,
+        scheduleDate: document.getElementById('permit-date').value,
+        timeSlot: document.getElementById('permit-slot').value
+      };
+      try {
+        const result = await requestJSON('/api/v1/permits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        showNotice(result.message);
+        document.getElementById('permit-form').reset();
+        await loadPermits();
+      } catch (error) {
+        showNotice(error.message, true);
+      }
+    });
+
+    // Fetch Prayer Times
+    async function fetchPrayerTimes() {
+      try {
+        const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Makkah&country=Saudi%20Arabia&method=4');
+        const data = await res.json();
+        if (data.code !== 200) throw new Error('Jadwal sholat tidak tersedia.');
+        document.getElementById('time-subuh').textContent = data.data.timings.Fajr;
+        document.getElementById('time-dzuhur').textContent = data.data.timings.Dhuhr;
+        document.getElementById('time-ashar').textContent = data.data.timings.Asr;
+        document.getElementById('time-maghrib').textContent = data.data.timings.Maghrib;
+        document.getElementById('time-isya').textContent = data.data.timings.Isha;
+      } catch {
+        showNotice('Jadwal sholat gagal dimuat. Periksa koneksi internet.', true);
+      }
+    }
+
+    document.getElementById('permit-date').min = new Date().toISOString().slice(0, 10);
+    resetAuthForms();
+    fetchPrayerTimes();
+    updateUI();
+  </script>
+</body>
+</html>
